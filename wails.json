@@ -8,12 +8,12 @@
   "frontend:dev:watcher": "npm run dev",
   "frontend:dev:serverUrl": "auto",
   "wailsjsdir": "frontend/wailsjs",
-  "author": { "name": "DeskPin Memo" },
+  "author": { "name": "cyx_98" },
   "info": {
-    "companyName": "DeskPin Memo",
+    "companyName": "cyx_98",
     "productName": "桌面备忘钉",
     "productVersion": "1.0.0",
-    "copyright": "Copyright © DeskPin Memo",
+    "copyright": "Copyright © 2026 cyx_98",
     "comments": "钉在桌面、一眼可见的备忘 / 待办"
   }
 }

@@ -67,7 +67,7 @@ export function Settings({ settings, groups, onSettings, reloadGroups, onClose, 
           {tab === 'hotkey' && <Hotkeys s={settings} patch={patch} conflict={conflict} />}
           {tab === 'fun' && <FunPane s={settings} patch={patch} groups={groups} onSettings={onSettings} />}
           {tab === 'data' && <DataPane />}
-          {tab === 'about' && <About />}
+          {tab === 'about' && <About settings={settings} />}
         </div>
       </div>
     </div>
@@ -411,16 +411,23 @@ function PasswordDialog({ kind, st, onClose }: { kind: 'disable' | 'change' | 'm
   )
 }
 
-function About() {
+export const AUTHOR = 'cyx_98'
+
+function About({ settings }: { settings: S }) {
   const [v, setV] = useState('')
   useEffect(() => { void api.appVersion().then(setV) }, [])
+  // 显示实际设置的快捷键（可在「快捷键」页修改）；没设置的不列
+  const keys = ([[settings.hotkeyQuick, '快速新建'], [settings.hotkeyToggle, '显示 / 隐藏便签'], [settings.hotkeyClickThrough, '开关鼠标穿透'], [settings.hotkeyBoss, '正经模式']] as const)
+    .filter(([k]) => k)
   return (
     <>
       <h4>{t('appName')} · DeskPin Memo</h4>
-      <div>版本 {v}</div>
+      <div data-testid="about-version">版本 {v}</div>
+      <div data-testid="about-author">作者 {AUTHOR}</div>
       <div className="hint" style={{ marginTop: 8 }}>钉在桌面、一眼可见的备忘 / 待办。完全离线运行，数据只保存在本机，不上传任何内容，不含统计埋点。</div>
       <h4>快捷键</h4>
-      <div className="hint">全局：Ctrl+Alt+N 快速新建 · Ctrl+Alt+M 显示/隐藏全部便签</div>
+      <div className="hint" data-testid="about-hotkeys">全局：{keys.map(([k, label]) => `${k} ${label}`).join(' · ')}</div>
+      <div className="hint" style={{ marginTop: 8 }}>Copyright © 2026 {AUTHOR}</div>
     </>
   )
 }

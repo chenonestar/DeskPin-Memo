@@ -34,6 +34,9 @@ var assets embed.FS
 // timeChangeLog 限制「系统时间变更」日志的频率（自动对时一天会触发几十次）。
 var timeChangeLog = logx.NewEvery(time.Hour)
 
+// resumeLog 合并同一次唤醒的两条系统通知。
+var resumeLog = logx.NewEvery(time.Minute)
+
 // windowTitle 是窗口唯一标题，用于在进程内定位 HWND。
 const windowTitle = "DeskPinMemo-Sticky"
 
@@ -64,9 +67,16 @@ func main() {
 		defer lw.Close()
 	}
 	log.SetFlags(log.LstdFlags | log.Lmsgprefix)
-	log.Printf("启动 DeskPin Memo %s，配置目录 %s，数据目录 %s", version, cfgDir, dataDir)
-	if res.Fallback != "" {
-		log.Print(res.Fallback)
+	// 「启动」这一行等真正启动（Wails 的 OnStartup）时才记：重复打开程序时，新进程在那之前就把已有窗口激活并退出了，
+	// 不记这一行就不会被误以为程序重启过。启动前就失败的话，在报错前补记。
+	var startOnce sync.Once
+	logStart := func() {
+		startOnce.Do(func() {
+			log.Printf("启动 DeskPin Memo %s，配置目录 %s，数据目录 %s", version, cfgDir, dataDir)
+			if res.Fallback != "" {
+				log.Print(res.Fallback)
+			}
+		})
 	}
 
 	opts := store.Options{}
@@ -76,6 +86,7 @@ func main() {
 	}
 	st, err := store.Open(filepath.Join(dataDir, "data.db"), opts)
 	if err != nil {
+		logStart()
 		log.Printf("打开数据库失败: %v", err)
 		fatalDialog("无法打开数据库：" + err.Error())
 		return
@@ -83,12 +94,13 @@ func main() {
 	defer st.Close()
 	svc, err := service.New(st, dataDir, service.Options{ConfigDir: cfgDir, Portable: portable, Fallback: res.Fallback, SystemProxy: winsys.SystemProxy(), Version: version})
 	if err != nil {
+		logStart()
 		log.Printf("初始化服务失败: %v", err)
 		fatalDialog("初始化失败：" + err.Error())
 		return
 	}
 	a := app.New(svc, &app.NopShell{}, version)
-	d := &daemon{app: a, svc: svc, exe: exe, dataDir: cfgDir, silent: hasArg("--autostart")}
+	d := &daemon{app: a, svc: svc, exe: exe, dataDir: cfgDir, silent: hasArg("--autostart"), logStart: logStart}
 
 	err = wails.Run(&options.App{
 		Title:             windowTitle,
@@ -118,6 +130,7 @@ func main() {
 		},
 	})
 	if err != nil {
+		logStart()
 		log.Printf("运行失败: %v", err)
 	}
 }
@@ -129,6 +142,8 @@ type daemon struct {
 	exe     string
 	dataDir string // 配置目录（图标等）；数据库位置由 service 管理
 	silent  bool   // --autostart 启动
+
+	logStart func() // 记「启动」那一行（只记一次）
 
 	toaster  *winsys.Toaster
 	iconPath string
@@ -144,6 +159,9 @@ type daemon struct {
 }
 
 func (d *daemon) startup(ctx context.Context) {
+	if d.logStart != nil {
+		d.logStart()
+	}
 	d.ctx, d.cancel = context.WithCancel(ctx)
 	emit := func(ev string, data any) { runtime.EventsEmit(ctx, ev, data) }
 	d.app.Emit = emit
@@ -181,7 +199,15 @@ func (d *daemon) init(ctx context.Context) {
 		OnClickThrough: func() { _, _ = d.app.ToggleClickThrough() },
 		OnBoss:         func() { _, _ = d.app.ToggleBossMode() },
 		BossOn:         d.app.BossMode,
-		OnResume:       func() { log.Print("系统唤醒：重新计算提醒"); d.sched.Kick(); sh.Repin(); d.svc.NewsResume() },
+		OnResume: func() {
+			// 一次唤醒 Windows 会先后发两条通知（自动唤醒 / 用户唤醒）：日志只记一行，重新计算照做（可重复）
+			if ok, _ := resumeLog.Allow(time.Now()); ok {
+				log.Print("系统唤醒：重新计算提醒")
+			}
+			d.sched.Kick()
+			sh.Repin()
+			d.svc.NewsResume()
+		},
 		OnTimeChange: func() {
 			// 自动对时会频繁触发：一小时内只记一条，并附上省略的次数
 			if ok, n := timeChangeLog.Allow(time.Now()); ok && n > 0 {
@@ -305,6 +331,7 @@ func (d *daemon) secondInstance(data options.SecondInstanceData) {
 		}
 	}
 	if !handled && d.shell != nil { // 重复启动：激活已有实例
+		log.Print("再次打开程序：已经在运行，激活已有窗口（新打开的那个自动退出）")
 		d.shell.SetVisible(true)
 		d.shell.Focus()
 	}

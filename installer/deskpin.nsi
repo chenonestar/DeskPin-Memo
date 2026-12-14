@@ -32,7 +32,8 @@ BrandingText "${APPNAME} ${VERSION}"
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey /LANG=2052 "ProductName" "${APPNAME}"
 VIAddVersionKey /LANG=2052 "FileVersion" "${VERSION}"
-VIAddVersionKey /LANG=2052 "LegalCopyright" "DeskPin Memo"
+VIAddVersionKey /LANG=2052 "CompanyName" "cyx_98"
+VIAddVersionKey /LANG=2052 "LegalCopyright" "Copyright © 2026 cyx_98"
 VIAddVersionKey /LANG=2052 "FileDescription" "${APPNAME} 安装程序"
 
 Section "Install"
@@ -45,6 +46,7 @@ Section "Install"
   WriteRegStr HKCU "Software\DeskPinMemo" "InstallDir" "$INSTDIR"
   WriteRegStr HKCU "${UNINSTKEY}" "DisplayName" "${APPNAME} DeskPin Memo"
   WriteRegStr HKCU "${UNINSTKEY}" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKCU "${UNINSTKEY}" "Publisher" "cyx_98"
   WriteRegStr HKCU "${UNINSTKEY}" "DisplayIcon" "$INSTDIR\${EXE}"
   WriteRegStr HKCU "${UNINSTKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${UNINSTKEY}" "NoModify" 1

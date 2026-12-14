@@ -60,6 +60,22 @@ test.describe('快速输入框', () => {
 })
 
 test.describe('设置窗口', () => {
+  test('关于：版本、作者、实际设置的全部快捷键', async ({ page }) => {
+    await freshGroup(page)
+    await rpc(page, 'OpenSettings')
+    const st = page.getByTestId('settings')
+    await st.getByRole('tab', { name: '关于' }).click()
+    await expect(st.getByTestId('about-version')).toContainText('版本')
+    await expect(st.getByTestId('about-author')).toHaveText('作者 cyx_98')
+    const s = await rpc<Record<string, string>>(page, 'GetSettings')
+    const keys = st.getByTestId('about-hotkeys')
+    for (const [k, label] of [[s.hotkeyQuick, '快速新建'], [s.hotkeyToggle, '显示 / 隐藏便签'], [s.hotkeyClickThrough, '开关鼠标穿透'], [s.hotkeyBoss, '正经模式']]) {
+      await expect(keys).toContainText(`${k} ${label}`)
+    }
+    await expect(st).toContainText('Copyright © 2026 cyx_98')
+    await st.getByTestId('settings-close').click()
+  })
+
   test('六个页签，外观修改即时生效并持久化', async ({ page }) => {
     await freshGroup(page)
     await rpc(page, 'OpenSettings')
